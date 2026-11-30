@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "base": "/von-Neumann/",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
