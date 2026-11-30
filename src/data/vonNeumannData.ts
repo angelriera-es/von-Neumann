@@ -29,8 +29,12 @@ export interface HardwareComponentMeta {
   id: ComponentId;
   shortLabel: string;
   fullName: string;
+  alias: string;
   group: 'UC' | 'UAL' | 'RAM' | 'BUS';
   role: string;
+  definition: string;
+  keyPoints: string[];
+  phasesUsed: PhaseId[];
 }
 
 export interface MicroStep {
@@ -84,134 +88,305 @@ export const HARDWARE_COMPONENTS: Record<ComponentId, HardwareComponentMeta> = {
     id: 'uc-clock',
     shortLabel: 'Reloj (CLK)',
     fullName: 'Reloj del Sistema (UC)',
+    alias: 'CLK',
     group: 'UC',
     role: 'Genera pulsos periódicos que sincronizan cada micro-operación del ciclo.',
+    definition:
+      'Generador de pulsos eléctricos periódicos que marca el ritmo de trabajo de toda la CPU. Cada pulso (tick) define el instante exacto en que todos los registros y puertas de la UC, la UAL y la RAM están listos para aceptar una microoperación, garantizando que las 40 micro-pasos del ciclo se ejecuten estrictamente en orden.',
+    keyPoints: [
+      'Define el periodo T = 1 / frecuencia de reloj del sistema.',
+      'Sincroniza al Secuenciador, la UAL y la RAM en cada ciclo (tick).',
+      'Establece la frecuencia máxima de trabajo de toda la arquitectura de von Neumann.',
+    ],
+    phasesUsed: [1, 2, 3, 4, 5],
   },
   'uc-sequencer': {
     id: 'uc-sequencer',
     shortLabel: 'Secuenciador',
     fullName: 'Secuenciador (UC)',
+    alias: 'Secuenciador de control',
     group: 'UC',
     role: 'Coordina la secuencia ordenada de microórdenes en cada pulso del reloj.',
+    definition:
+      'El corazón de la Unidad de Control. Coordina, ordena y supervisa la secuencia de microórdenes en cada ciclo de reloj: garantiza que la fase de búsqueda, decodificación, lectura u escritura se ejecutan en el orden correcto y en la dirección adecuada del ciclo de von Neumann.',
+    keyPoints: [
+      'Ordena la secuencia de fases y microórdenes paso a paso.',
+      'Regula el orden de las transferencias del bus (dirección y datos).',
+      'Permite recorrer el ciclo de forma cíclica o detenerlo con FIN (HALT).',
+    ],
+    phasesUsed: [1, 2, 3, 4, 5],
   },
   'uc-microprogram': {
     id: 'uc-microprogram',
     shortLabel: 'Microprograma',
     fullName: 'Microprograma / Microórdenes (UC)',
+    alias: 'ROM de control / μórdenes',
     group: 'UC',
     role: 'Almacena y emite las microórdenes de control que activan puertas, registros y buses.',
+    definition:
+      'Memoria de control que almacena el microprograma (subrutinas de microórdenes) de la arquitectura. Cada microorden discreta activa una microoperación concreta —por ejemplo RD ← RCP, Bus Control = READ o RI ← RAM[RD]— y las conecta en una secuencia organizada.',
+    keyPoints: [
+      'Una microorden = una microoperación elemental (transferencia, lectura o escritura).',
+      'Las señales de control de activación (puertas, librerías de registros) provienen de aquí.',
+      'Implementa el algoritmo completo de las 5 fases del ciclo.',
+    ],
+    phasesUsed: [1, 2, 3, 4, 5],
   },
   'uc-decoder': {
     id: 'uc-decoder',
     shortLabel: 'Decodificador',
     fullName: 'Decodificador (UC)',
+    alias: 'Decodificador de instrucción',
     group: 'UC',
     role: 'Interpreta el código de operación (opcode) y los operandos recibidos del RI.',
+    definition:
+      'Circuito de interpretación que recibe la instrucción del Registro de Instrucción (RI) y la analiza para separar el código de operación (opcode) de los operandos o direcciones contenidas en ella. Genera las señales de control que, traducidas por el microprograma en microórdenes, determinan la acción a ejecutar en las fases 2 y 4.',
+    keyPoints: [
+      'Interpreta el opcode: identifica qué operación realizar (suma, resta, almacenamiento…).',
+      'Extrae los bits de dirección de los operandos (Dato 1, Dato 2, Resultado).',
+      'Genera las señales de control que el Secuenciador convierte en microórdenes.',
+    ],
+    phasesUsed: [2, 4, 5],
   },
   'uc-ir': {
     id: 'uc-ir',
     shortLabel: 'Reg. Instrucción',
     fullName: 'Registro de Instrucción (UC)',
+    alias: 'RI (UC) · IR',
     group: 'UC',
     role: 'Mantiene la instrucción u operando actualmente en curso durante su decodificación.',
+    definition:
+      'Registro temporal de la UC que contiene la instrucción (o el operando/dato) que actualmente se está procesando. Se carga al final de la Fase 1 con el contenido del RI de la RAM y se mantiene estable durante la Decodificación y la Ejecución para que el Decodificador la interprete con precisión.',
+    keyPoints: [
+      'Carga: RI(RAM) → RI (UC) al final de la Fase 1 vía Bus de Datos.',
+      'Se mantiene estable durante toda la Fase 2 y 4 mientras se interpreta.',
+      'Contiene tanto instrucciones como operandos/datos que llegan a la UC.',
+    ],
+    phasesUsed: [1, 2, 3, 4, 5],
   },
   'uc-pc': {
     id: 'uc-pc',
     shortLabel: 'RCP (PC)',
     fullName: 'Registro Contador de Programa (UC)',
+    alias: 'RCP · PC · Program Counter',
     group: 'UC',
     role: 'Almacena la dirección de memoria de la siguiente instrucción/palabra a leer.',
+    definition:
+      'Registro fundamental que registra la dirección de memoria de la siguiente instrucción (o referencia de dato) a ejecutar. En cada búsqueda de instrucción se incrementa automáticamente en 1 para apuntar a la instrucción siguiente; cuando el programa termina, apunta al final (FIN) o a la siguiente tarea.',
+    keyPoints: [
+      'Contiene la dirección de memoria de la siguiente instrucción/palabra.',
+      'Se incrementa (RCP ← RCP + 1) al final de cada búsqueda de instrucción.',
+      'Al pasar al Selector, sus bits de dirección determinan la celda de memoria a leer.',
+    ],
+    phasesUsed: [1, 3, 5],
   },
   'alu-cache': {
     id: 'alu-cache',
     shortLabel: 'Caché (L1)',
-    fullName: 'Memoria Caché (UAL / CPU)',
+    fullName: 'Memoria Caché (L1) — UAL / CPU',
+    alias: 'Caché (L1)',
     group: 'UAL',
     role: 'Almacenamiento ultrarrápido intermedio para instrucciones y datos frecuentes.',
+    definition:
+      'Memoria SRAM de acceso muy rápido entre la CPU y la RAM principal. Almacena temporalmente instrucciones, operandos y resultados recientes para reducir el tiempo de espera (stall) de los accesos a memoria y acelerar las fases de lectura y la ejecución de operaciones.',
+    keyPoints: [
+      'Almacena en caché (prefetch) datos y resultados frecuentes (p. ej. AC).',
+      'Una "hit" en caché elimina el acceso externo a la RAM.',
+      'Se actualiza tras la ejecución (p. ej. AC = 15 → Caché L1[0x12] = 15).',
+    ],
+    phasesUsed: [1, 2, 3, 4, 5],
   },
   'alu-input': {
     id: 'alu-input',
     shortLabel: 'Reg. de Entrada',
     fullName: 'Registros de Entrada (UAL)',
+    alias: 'REN · Input Registers',
     group: 'UAL',
     role: 'Reciben temporalmente los operandos que van a ser procesados por la UAL.',
+    definition:
+      'Conjunto de registros temporales de la UAL que reciben los operandos que deben ser procesados. En el paso 10 de la Fase 2, el RI de la RAM transfiere su contenido por el Bus de Datos al Registro de Entrada (REN); en la Fase 4, el dato cargado se actualiza en REN para seguir con la operación.',
+    keyPoints: [
+      'Buscan los operandos desde el RI(RAM) a través del Bus de Datos.',
+      'Son el punto de entrada a la UAL: REN → Circuito Operacional.',
+      'Contienen el valor numérico del operando antes del cálculo (p. ej. 0x000A).',
+    ],
+    phasesUsed: [2, 4],
   },
   'alu-opcircuit': {
     id: 'alu-opcircuit',
     shortLabel: 'Circuito Operacional',
     fullName: 'Circuito Operacional (UAL)',
+    alias: 'CO · ALU Core',
     group: 'UAL',
     role: 'Ejecuta las operaciones aritméticas y lógicas sobre los registros de entrada.',
+    definition:
+      'Bloque central de la UAL que ejecuta las operaciones aritméticas y lógicas (suma, resta, AND, OR, acarreo, desbordamiento…) sobre los operandos de los Registros de Entrada. Toma el valor acumulado del Acumulador y el operando entrante para producir el resultado y actualizar el Registro de Estado.',
+    keyPoints: [
+      'Ejecuta sumas, restas y operaciones lógicas sobre REN.',
+      'Produce el resultado parcial/final que se entrega al Acumulador.',
+      'Actualiza las banderas del Registro de Estado (Z, C, N, V) tras cada cálculo.',
+    ],
+    phasesUsed: [2, 4],
   },
   'alu-fpu': {
     id: 'alu-fpu',
     shortLabel: 'FPU',
-    fullName: 'Unidad de Coma Flotante - FPU (UAL)',
+    fullName: 'Unidad de Coma Flotante — FPU (UAL)',
+    alias: 'FPU · IEEE 754',
     group: 'UAL',
     role: 'Coprocesador especializado en operaciones matemáticas con números reales en coma flotante.',
+    definition:
+      'Unidad de coma flotante (FPU, Floating Point Unit) que realiza cálculos con números reales en coma flotante según el estándar IEEE 754. Se encarga de operaciones que el Circuito Operacional simple no puede procesar (multiplicación y división de coma flotante, radicales, trigonométricas) y trabaja en apoyo al resultado en la UAL.',
+    keyPoints: [
+      'Procesa números reales en coma flotante (IEEE 754).',
+      'Apoya al Circuito Operacional en operaciones de precisión real.',
+      'Se mantiene en espera hasta que el Circuito Operacional requiere un cálculo en coma flotante.',
+    ],
+    phasesUsed: [2, 4],
   },
   'alu-status': {
     id: 'alu-status',
     shortLabel: 'Reg. de Estado',
     fullName: 'Registro de Estado / Flags (UAL)',
+    alias: 'Flags · Z C N V',
     group: 'UAL',
     role: 'Guarda banderas del resultado: Cero (Z), Acarreo (C), Signo (N) y Desbordamiento (V).',
+    definition:
+      'Registro especial de la UAL que guarda las banderas resultantes del último cálculo: Z (cero), C (acarreo), N (signo) y V (desbordamiento). Su estado se refleja en la pantalla y en la tabla del simulador en cada paso y permite a las instrucciones condicionales tomar decisiones (saltos, comparaciones).',
+    keyPoints: [
+      'Z=1 si el resultado fue cero; C=1 si hubo acarreo; N=1 si el resultado es negativo; V=1 si hubo desbordamiento.',
+      'Se actualiza tras cada operación del Circuito Operacional / FPU.',
+      'Modifica el flujo de control: decisión, salto o HALT según las banderas.',
+    ],
+    phasesUsed: [2, 4, 5],
   },
   'alu-acc': {
     id: 'alu-acc',
     shortLabel: 'Acumulador',
     fullName: 'Acumulador (UAL)',
+    alias: 'AC · Accumulator',
     group: 'UAL',
     role: 'Almacena los resultados intermedios y finales producidos por el Circuito Operacional / FPU.',
+    definition:
+      'Registro especial de la UAL que almacena los resultados intermedios y finales de las operaciones. Recibe la salida del Circuito Operacional (y del FPU) y sirve como acumulador: en las fases 4–5, acumula el resultado (p. ej. AC = 0x0005 → AC = 0x000F) y finalmente lo entrega por el Bus de Datos al Registro de Intercambio de la RAM para escribirlo.',
+    keyPoints: [
+      'Acumula y almacena el resultado parcial/final de cada operación.',
+      'Recibe la salida del Circuito Operacional (y del FPU).',
+      'En la Fase 5 transfiere el resultado al RI(RAM) vía Bus de Datos.',
+    ],
+    phasesUsed: [2, 4, 5],
   },
   'ram-rd': {
     id: 'ram-rd',
     shortLabel: 'RD (MAR)',
     fullName: 'Registro de Direcciones (RAM)',
+    alias: 'RD · MAR · Memory Address Register',
     group: 'RAM',
     role: 'Recibe la dirección física de la celda de memoria RAM a leer o escribir.',
+    definition:
+      'Registro de la RAM que almacena la dirección física de la celda de memoria que va a ser leída o escrita (instrucción, dato, resultado o referencia). Se carga directamente desde el RCP (Fase 1 y 3) o desde la dirección que extrae el Decodificador (Fase 2 y 5), y gobierna la selección del Selector de Memoria.',
+    keyPoints: [
+      'Recibe la dirección por el Bus de Direcciones.',
+      'Determina exactamente qué celda de la RAM es accedida.',
+      'Se incrementa/refresca en cada búsqueda y cada escritura de resultado.',
+    ],
+    phasesUsed: [1, 2, 3, 4, 5],
   },
   'ram-selector': {
     id: 'ram-selector',
     shortLabel: 'Selector Memoria',
     fullName: 'Selector de Memoria (RAM)',
+    alias: 'Selector RAM',
     group: 'RAM',
     role: 'Localiza y habilita la posición exacta de RAM indicada por el RD para Lectura o Escritura.',
+    definition:
+      'Circuito de selección que decodifica la dirección contenida en el Registro de Direcciones (RD) para habilitar la ubicación exacta de memoria en la RAM y gobierna la operación de Lectura o Escritura mediante las señales del Bus de Control. Es el punto de entrada a las celdas de memoria.',
+    keyPoints: [
+      'Decodifica la dirección del RD para activar una celda concreta.',
+      'Controla la operación de READ (lectura) o WRITE (escritura).',
+      'Activa la transferencia: RAM[RD] → RI o RI → RAM[RD].',
+    ],
+    phasesUsed: [1, 2, 3, 4, 5],
   },
   'ram-ri': {
     id: 'ram-ri',
     shortLabel: 'RI (MDR)',
     fullName: 'Registro de Intercambio (RAM)',
+    alias: 'RI · MDR · Memory Data Register',
     group: 'RAM',
     role: 'Actúa como búfer de transferencia de datos e instrucciones entre la RAM y la CPU.',
+    definition:
+      'Búfer bidireccional entre la RAM y la CPU que almacena temporalmente la instrucción, el dato o el resultado transferidos. En la Fase 1 recibe lo leído de la celda de memoria; en la Fase 4 lo envía al Registro de Entrada de la UAL; en la Fase 5 recibe el resultado del Acumulador y lo entrega al Selector de Memoria para escribirlo.',
+    keyPoints: [
+      'Búfer de transferencia, bidireccional entre RAM y CPU.',
+      'Recibe desde el Selector/RAM los datos leídos y los entrega a la UC o UAL.',
+      'En la escritura (Fase 5) toma el resultado del Acumulador y lo entrega al Selector.',
+    ],
+    phasesUsed: [1, 3, 4, 5],
   },
   'ram-cells': {
     id: 'ram-cells',
     shortLabel: 'Celdas RAM',
     fullName: 'Memoria Principal (Programa y Datos)',
+    alias: 'Memoria RAM',
     group: 'RAM',
     role: 'Almacena de forma unificada las instrucciones del programa y los datos.',
+    definition:
+      'Array de posiciones de direcciones (celdas) donde reside de forma unificada tanto el programa (secuencia de instrucciones) como los datos, operandos y resultados del programa. Es el componente fundamental de la arquitectura de von Neumann que hace que instrucciones y datos compartan la misma memoria física y el mismo bus de datos.',
+    keyPoints: [
+      'Unifica instrucciones y datos en la misma memoria (modelo von Neumann).',
+      'Cada celda tiene dirección y contenido (p. ej. 0x0012 = 0x000F).',
+      'Es leída en las Fases 1 y 3 (lectura) y escrita en la Fase 5 (resultado).',
+    ],
+    phasesUsed: [1, 2, 3, 4, 5],
   },
   'bus-ctrl': {
     id: 'bus-ctrl',
     shortLabel: 'Bus de Control',
     fullName: 'Bus de Control / Microórdenes',
+    alias: 'Señales de control',
     group: 'BUS',
     role: 'Transporta señales de Reloj, Lectura (READ), Escritura (WRITE) y microórdenes.',
+    definition:
+      'Circuito de control que transporta las señales de activación, lectura (READ), escritura (WRITE) y las microórdenes emitidas por el Secuenciador/Microprograma de la UC. Es la vía por la cual la UC coordina las transferencias entre la CPU y la RAM; el reloj sincroniza esas señales.',
+    keyPoints: [
+      'Transporte de señales de Reloj, Lectura y Escritura.',
+      'Emite las microórdenes que activan puertas y registros.',
+      'Regula el flujo de lectura o escritura entre CPU y RAM.',
+    ],
+    phasesUsed: [1, 2, 3, 4, 5],
   },
   'bus-addr': {
     id: 'bus-addr',
     shortLabel: 'Bus de Direcciones',
     fullName: 'Bus de Direcciones',
+    alias: 'Address Bus',
     group: 'BUS',
     role: 'Transporta las direcciones desde el RCP o RI hacia el Registro de Direcciones (RD).',
+    definition:
+      'Canal unidireccional de la arquitectura que transporta las direcciones de memoria desde el Registro Contador de Programa (RCP) o desde el Registro de Instrucción hacia el Registro de Direcciones (RD) de la RAM. Determina exactamente qué celda se va a leer o escribir en cada fase.',
+    keyPoints: [
+      'Unidireccional: CPU → RAM (direcciones hacia el RD).',
+      'Transporta la dirección del RCP o del Decodificador hacia el RD.',
+      'Determina la celda de RAM que será accedida en cada fase.',
+    ],
+    phasesUsed: [1, 2, 3, 4, 5],
   },
   'bus-data': {
     id: 'bus-data',
     shortLabel: 'Bus de Datos',
     fullName: 'Bus de Datos (Bidireccional)',
+    alias: 'Data Bus',
     group: 'BUS',
     role: 'Transfiere instrucciones y datos entre el Registro de Intercambio (RAM), UC y UAL.',
+    definition:
+      'Canal bidireccional que transfiere instrucciones, datos y resultados entre el Registro de Intercambio (RI) de la RAM, la UC y la UAL. Transporta instrucciones de RAM a la UC, operandos de RAM a la UAL y resultados de la UAL a RAM.',
+    keyPoints: [
+      'Bidireccional: RAM ↔ UC y RAM ↔ UAL.',
+      'Lleva la instrucción leída: RI(RAM) → RI (UC) en la Fase 1.',
+      'Lleva operandos y resultados: RAM → UAL y UAL → RAM.',
+    ],
+    phasesUsed: [1, 2, 3, 4, 5],
   },
 };
 

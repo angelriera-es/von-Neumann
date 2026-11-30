@@ -53,6 +53,24 @@
   animation: pulseRing 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
 }
 
+/* Accessible accordion motion and uncluttered search fields. */
+.accordion-panel {
+  transition: grid-template-rows 240ms ease, opacity 180ms ease;
+}
+
+input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* Custom thin scrollbars for inspector */
 ::-webkit-scrollbar {
   width: 6px;

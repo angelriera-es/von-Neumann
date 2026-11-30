@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   ChevronLeft,
   ChevronRight,
   Cpu,
@@ -20,10 +21,10 @@ import {
 import { CycleDiagramSvg } from './components/CycleDiagramSvg';
 import { DatapathDiagramSvg } from './components/DatapathDiagramSvg';
 import { PhaseInspector } from './components/PhaseInspector';
-import { GlossarySection } from './components/GlossarySection';
+import { DefinitionsSection } from './components/DefinitionsSection';
 import { exportSvgElement } from './utils/exportSvg';
 
-type ViewMode = 'architecture' | 'cycle';
+type ViewMode = 'architecture' | 'cycle' | 'definitions';
 
 export function App() {
   const [viewMode, setViewMode] = useState<ViewMode>('architecture');
@@ -36,13 +37,17 @@ export function App() {
 
   const currentStep = SIMULATOR_STEPS[stepIndex] ?? SIMULATOR_STEPS[0];
   const currentPhaseInfo = PHASES.find((p) => p.id === currentStep.phase)!;
+  const currentPhaseSteps = SIMULATOR_STEPS.filter((s) => s.phase === currentStep.phase);
+  const internalStepPosition = currentPhaseSteps.findIndex((s) => s.id === currentStep.id) + 1;
 
   const goToNextStep = useCallback(() => {
     setStepIndex((prev) => (prev + 1) % SIMULATOR_STEPS.length);
+    setSelectedComponent(null);
   }, []);
 
   const goToPrevStep = useCallback(() => {
     setStepIndex((prev) => (prev - 1 + SIMULATOR_STEPS.length) % SIMULATOR_STEPS.length);
+    setSelectedComponent(null);
   }, []);
 
   const handleSelectPhase = useCallback((phase: PhaseId) => {
@@ -63,6 +68,25 @@ export function App() {
     }
   }, []);
 
+  const handleOpenComponentFromDefinitions = useCallback((id: ComponentId) => {
+    setIsPlaying(false);
+    setSelectedComponent(id);
+    setViewMode('architecture');
+  }, []);
+
+  const handleOpenDefinitions = useCallback(() => {
+    setIsPlaying(false);
+    setViewMode('definitions');
+  }, []);
+
+  const handleOpenPhaseFromDefinitions = useCallback(
+    (phase: PhaseId) => {
+      handleSelectPhase(phase);
+      setViewMode('cycle');
+    },
+    [handleSelectPhase]
+  );
+
   // Playback timer
   useEffect(() => {
     if (!isPlaying) return;
@@ -82,14 +106,23 @@ export function App() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setIsPlaying(false);
+        setViewMode((current) => current === 'definitions' ? 'architecture' : 'definitions');
+        return;
+      }
       if (
         target &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT')
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
       ) {
         return;
       }
+      if (viewMode === 'definitions') return;
+      if (e.key === ' ' && target?.closest('button, summary, [role="button"]')) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setIsPlaying(false);
@@ -107,7 +140,7 @@ export function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [goToNextStep, goToPrevStep, handleSelectPhase]);
+  }, [viewMode, goToNextStep, goToPrevStep, handleSelectPhase]);
 
   const handleExportSvg = () => {
     const filename =
@@ -119,13 +152,13 @@ export function App() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col transition-colors duration-200 ${
+      className={`min-h-screen lg:h-screen flex flex-col overflow-x-hidden lg:overflow-hidden transition-colors duration-200 ${
         dark ? 'bg-[#0B1120] text-slate-100' : 'bg-slate-50 text-slate-900'
       }`}
     >
       {/* ================= TOP STUDIO HEADER ================= */}
       <header
-        className={`h-14 shrink-0 px-4 lg:px-5 border-b flex items-center justify-between gap-3 z-20 ${
+        className={`min-h-14 lg:h-14 py-2 lg:py-0 shrink-0 px-3 sm:px-4 lg:px-5 border-b flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 sm:gap-3 z-20 ${
           dark
             ? 'bg-[#0F172A]/95 border-slate-800'
             : 'bg-white/95 border-slate-200'
@@ -162,7 +195,7 @@ export function App() {
 
         {/* Center View Mode Switcher */}
         <div
-          className={`flex items-center p-1 rounded-lg border ${
+          className={`order-3 w-full sm:order-none sm:w-auto justify-center flex items-center p-1 rounded-lg border ${
             dark
               ? 'bg-slate-900 border-slate-800'
               : 'bg-slate-100/90 border-slate-200/80'
@@ -197,24 +230,45 @@ export function App() {
             }`}
           >
             <Workflow className="w-3.5 h-3.5" />
-            <span>Ciclo en 5 Fases</span>
+            <span className="hidden md:inline">Ciclo en 5 Fases</span>
+            <span className="md:hidden">5 Fases</span>
+          </button>
+          <button
+            onClick={() => {
+              setIsPlaying(false);
+              setViewMode('definitions');
+            }}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+              viewMode === 'definitions'
+                ? dark
+                  ? 'bg-slate-800 text-white shadow-xs'
+                  : 'bg-white text-slate-900 shadow-xs'
+                : dark
+                ? 'text-slate-400 hover:text-slate-200'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Glosario</span>
           </button>
         </div>
 
         {/* Right Actions */}
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            onClick={handleExportSvg}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
-              dark
-                ? 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-            title="Descargar diagrama actual en formato SVG"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Exportar SVG</span>
-          </button>
+          {viewMode !== 'definitions' && (
+            <button
+              onClick={handleExportSvg}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                dark
+                  ? 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
+                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+              title="Descargar diagrama actual en formato SVG"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Exportar SVG</span>
+            </button>
+          )}
 
           <button
             onClick={() => setDark((d) => !d)}
@@ -232,7 +286,20 @@ export function App() {
       </header>
 
       {/* ================= MAIN WORKSPACE ================= */}
-      <div id="simulador" className="flex flex-col lg:flex-row lg:h-[calc(100vh-56px)] lg:min-h-0 overflow-x-hidden lg:overflow-hidden">
+      {viewMode === 'definitions' ? (
+        <main
+          className={`flex-1 min-w-0 overflow-y-auto ${
+            dark ? 'diagram-grid-dark' : 'diagram-grid-light'
+          }`}
+        >
+          <DefinitionsSection
+            dark={dark}
+            onOpenComponent={handleOpenComponentFromDefinitions}
+            onOpenPhase={handleOpenPhaseFromDefinitions}
+          />
+        </main>
+      ) : (
+      <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden min-w-0">
         {/* Interactive Canvas Column */}
         <main
           className={`flex-1 flex flex-col min-w-0 min-h-[560px] lg:min-h-0 relative ${
@@ -270,10 +337,10 @@ export function App() {
               )}
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               <div className="hidden sm:flex items-center gap-2">
                 <div
-                  className={`w-28 h-1.5 rounded-full overflow-hidden ${
+                  className={`w-24 h-1.5 rounded-full overflow-hidden ${
                     dark ? 'bg-slate-800' : 'bg-slate-200'
                   }`}
                 >
@@ -289,9 +356,44 @@ export function App() {
                   className={`text-[11px] font-mono font-semibold ${
                     dark ? 'text-slate-400' : 'text-slate-600'
                   }`}
+                  title={`Paso interno ${internalStepPosition} de ${currentPhaseSteps.length} en la Fase ${currentStep.phase}`}
                 >
-                  Paso {currentStep.id}/{SIMULATOR_STEPS.length}
+                  Interno {internalStepPosition}/{currentPhaseSteps.length} · {currentStep.id}/{SIMULATOR_STEPS.length}
                 </span>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPlaying(false);
+                    goToPrevStep();
+                  }}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
+                    dark
+                      ? 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
+                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                  }`}
+                  title="Paso interno anterior (←)"
+                  aria-label="Paso interno anterior"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">Anterior</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPlaying(false);
+                    goToNextStep();
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
+                  style={{ backgroundColor: currentPhaseInfo.accentLight }}
+                  title="Siguiente paso interno (→)"
+                  aria-label="Siguiente paso interno"
+                >
+                  <span>Siguiente</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
           </div>
@@ -375,14 +477,15 @@ export function App() {
                   setIsPlaying(false);
                   goToNextStep();
                 }}
-                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                   dark
-                    ? 'hover:bg-slate-800 text-slate-300'
-                    : 'hover:bg-slate-100 text-slate-700'
+                    ? 'bg-slate-800/80 border-slate-700 hover:bg-slate-800 text-slate-100'
+                    : 'bg-slate-100 border-slate-200 hover:bg-slate-200/80 text-slate-800'
                 }`}
-                title="Siguiente micro-paso (→)"
-                aria-label="Siguiente micro-paso"
+                title={`Siguiente paso interno (${internalStepPosition}/${currentPhaseSteps.length} en Fase ${currentStep.phase}) · (→)`}
+                aria-label="Siguiente paso interno"
               >
+                <span className="hidden sm:inline">Sig. paso</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
 
@@ -450,13 +553,21 @@ export function App() {
           step={currentStep}
           onSelectStep={handleSelectStepId}
           onSelectPhase={handleSelectPhase}
+          onNextStep={() => {
+            setIsPlaying(false);
+            goToNextStep();
+          }}
+          onPrevStep={() => {
+            setIsPlaying(false);
+            goToPrevStep();
+          }}
+          onSelectComponent={setSelectedComponent}
+          onOpenDefinitions={handleOpenDefinitions}
           selectedComponent={selectedComponent}
           dark={dark}
         />
       </div>
-
-      {/* ================= COMPONENT DEFINITIONS GLOSSARY ================= */}
-      <GlossarySection dark={dark} onSelectComponent={setSelectedComponent} />
+      )}
     </div>
   );
 }

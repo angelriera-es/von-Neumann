@@ -146,7 +146,7 @@ export const DatapathDiagramSvg: React.FC<DatapathDiagramSvgProps> = ({
 
   const isOrigin = (id: ComponentId) => step.originId === id;
   const isDest = (id: ComponentId) => step.destId === id;
-  const isActive = (id: ComponentId) => activeSet.has(id);
+  const isActive = (id: ComponentId) => activeSet.has(id) || selectedComponent === id;
 
   const originColor = dark ? '#38BDF8' : '#0284C7';
   const destColor = dark ? '#34D399' : '#059669';
@@ -180,7 +180,9 @@ export const DatapathDiagramSvg: React.FC<DatapathDiagramSvgProps> = ({
     }
 
     if (selected) {
-      strokeWidth = Math.max(strokeWidth, 2.5);
+      stroke = accent;
+      strokeWidth = Math.max(strokeWidth, 2.8);
+      if (!origin && !dest) fill = dark ? '#172033' : '#FFFFFF';
     }
 
     return { fill, stroke, strokeWidth, origin, dest, active };
