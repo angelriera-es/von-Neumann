@@ -1,0 +1,11 @@
+node_modules/
+# Vite build output directories
+dist/
+dist-ssr/
+
+# Vite dev server and dependency pre-bundling cache
+.vite/
+
+# Vite local environment overrides
+.env.local
+.env.*.local
