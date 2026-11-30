@@ -20,6 +20,7 @@ import {
 import { CycleDiagramSvg } from './components/CycleDiagramSvg';
 import { DatapathDiagramSvg } from './components/DatapathDiagramSvg';
 import { PhaseInspector } from './components/PhaseInspector';
+import { GlossarySection } from './components/GlossarySection';
 import { exportSvgElement } from './utils/exportSvg';
 
 type ViewMode = 'architecture' | 'cycle';
@@ -118,7 +119,7 @@ export function App() {
 
   return (
     <div
-      className={`min-h-screen lg:h-screen flex flex-col overflow-x-hidden lg:overflow-hidden transition-colors duration-200 ${
+      className={`min-h-screen flex flex-col transition-colors duration-200 ${
         dark ? 'bg-[#0B1120] text-slate-100' : 'bg-slate-50 text-slate-900'
       }`}
     >
@@ -231,7 +232,7 @@ export function App() {
       </header>
 
       {/* ================= MAIN WORKSPACE ================= */}
-      <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+      <div id="simulador" className="flex flex-col lg:flex-row lg:h-[calc(100vh-56px)] lg:min-h-0 overflow-x-hidden lg:overflow-hidden">
         {/* Interactive Canvas Column */}
         <main
           className={`flex-1 flex flex-col min-w-0 min-h-[560px] lg:min-h-0 relative ${
@@ -453,6 +454,9 @@ export function App() {
           dark={dark}
         />
       </div>
+
+      {/* ================= COMPONENT DEFINITIONS GLOSSARY ================= */}
+      <GlossarySection dark={dark} onSelectComponent={setSelectedComponent} />
     </div>
   );
 }
